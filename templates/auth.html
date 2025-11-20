@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Конвертер файлов</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <h1 id="app-title">Конвертер файлов</h1>
+
+    <div id="auth-container">
+        <!-- Форма входа -->
+        <div id="login-form" class="card auth-card">
+            <h2>Вход</h2>
+            <form id="loginForm">
+                <div>
+                    <label>Логин:</label>
+                    <input type="text" id="login" name="login" required>
+                </div>
+                <div>
+                    <label>Пароль:</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <button type="submit">Войти</button>
+            </form>
+            <button type="button" class="switch-btn" onclick="showRegister()">Нет аккаунта? Зарегистрироваться</button>
+        </div>
+
+        <!-- Форма регистрации -->
+        <div id="register-form" class="card auth-card" style="display:none;">
+            <h2>Регистрация</h2>
+            <form id="registerForm">
+                <div>
+                    <label>Логин:</label>
+                    <input type="text" id="reg_login" name="login" required>
+                </div>
+                <div>
+                    <label>Email:</label>
+                    <input type="email" id="reg_email" name="email">
+                </div>
+                <div>
+                    <label>Пароль:</label>
+                    <input type="password" id="reg_password" name="password" required>
+                </div>
+                <button type="submit">Зарегистрироваться</button>
+            </form>
+            <button type="button" class="switch-btn" onclick="showLogin()">Уже есть аккаунт? Войти</button>
+        </div>
+
+        <!-- Сообщения -->
+        <div id="message"></div>
+    </div>
+
+    <!-- Футер -->
+    <footer>
+        © Артем 2025. Все права защищены. 
+        <span>Тел: <a href="tel:+79385129715">+7 938 512-97-15</a></span> | 
+        <span>Telegram: <a href="https://t.me/Artem_Poluboyar" target="_blank">@Artem_Poluboyar</a></span>
+    </footer>
+
+    <script>
+        function showRegister() {
+            document.getElementById('login-form').style.display = 'none';
+            document.getElementById('register-form').style.display = 'block';
+        }
+
+        function showLogin() {
+            document.getElementById('register-form').style.display = 'none';
+            document.getElementById('login-form').style.display = 'block';
+        }
+
+        function showMessage(text, isError = false) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = text;
+            messageDiv.style.color = isError ? 'red' : 'green';
+            messageDiv.style.marginTop = '10px';
+        }
+
+        // --- Вход ---
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const data = {
+                login: formData.get('login'),
+                password: formData.get('password')
+            };
+
+            try {
+                const response = await fetch('/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+                if (response.ok) {
+                    showMessage('Вход выполнен успешно!');
+                    const redirectUrl = result.redirect || '/converter';
+                    setTimeout(() => {
+                        window.location.href = redirectUrl;
+                    }, 500);
+                } else {
+                    showMessage(result.error || 'Ошибка при входе', true);
+                }
+            } catch (error) {
+                showMessage('Ошибка сети', true);
+                console.error(error);
+            }
+        });
+
+        // --- Регистрация ---
+        document.getElementById('registerForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const data = {
+                login: formData.get('login'),
+                email: formData.get('email'),
+                password: formData.get('password')
+            };
+
+            try {
+                const response = await fetch('/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+                if (response.ok) {
+                    showMessage('Регистрация успешна! Теперь войдите в систему.');
+                    showLogin();
+                } else {
+                    showMessage(result.error || 'Ошибка при регистрации', true);
+                }
+            } catch (error) {
+                showMessage('Ошибка сети', true);
+                console.error(error);
+            }
+        });
+    </script>
+</body>
+</html>
+
+

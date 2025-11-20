@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Конвертер файлов</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div id="converter-container">
+    <h1 id="app-title">Конвертер файлов</h1>
+
+        <!-- Header с информацией о пользователе -->
+        <header>
+            <div id="user-info">
+                <span>Вы вошли как: <span id="username"></span></span>
+                <button onclick="logout()">Выйти</button>
+            </div>
+        </header>
+
+        <main>
+            <!-- Загрузка файла -->
+            <section id="upload-section" class="card">
+                <h2>Загрузка файла</h2>
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <input type="file" id="fileInput" name="file" accept=".csv,.json,.xml" required>
+                    <button type="submit">Загрузить файл</button>
+                </form>
+                <div id="upload-message"></div>
+            </section>
+
+            <!-- Конвертация -->
+            <section id="convert-section" class="card" style="display:none;">
+                <h2>Конвертация</h2>
+                <div>
+                    <span>Файл: </span><span id="current-filename"></span>
+                </div>
+                <div>
+                    <label>Целевой формат:</label>
+                    <select id="targetFormat">
+                        <option value="csv">CSV</option>
+                        <option value="json">JSON</option>
+                        <option value="xml">XML</option>
+                    </select>
+                    <button onclick="convertFile()">Конвертировать</button>
+                </div>
+                <div id="convert-message"></div>
+            </section>
+
+            <!-- История операций -->
+            <section id="history-section" class="card">
+                <h2>История операций</h2>
+                <button onclick="loadHistory()">Обновить историю</button>
+                <div id="history-list"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Футер -->
+    <footer>
+        © Артем 2025. Все права защищены. 
+        <span>Тел: <a href="tel:+79385129715">+7 938 512-97-15</a></span> | 
+        <span>Telegram: <a href="https://t.me/Artem_Poluboyar" target="_blank">@Artem_Poluboyar</a></span>
+    </footer>
+
+    <!-- Скрипты -->
+    <script>
+        let currentFilename = '';
+
+        async function checkAuth() {
+            try {
+                const res = await fetch('/auth/check_auth');
+                if(res.ok){
+                    const userData = await res.json();
+                    document.getElementById('username').textContent = userData.login;
+                } else {
+                    window.location.href = '/';
+                }
+            } catch(err){
+                window.location.href = '/';
+            }
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', async function(e){
+            e.preventDefault();
+            const formData = new FormData(this);
+            try {
+                const res = await fetch('/upload', { method:'POST', body: formData });
+                const result = await res.json();
+                if(res.ok){
+                    showUploadMessage('Файл успешно загружен!', false);
+                    currentFilename = result.filename;
+                    document.getElementById('current-filename').textContent = currentFilename;
+                    document.getElementById('convert-section').style.display = 'block';
+                } else {
+                    showUploadMessage(result.error, true);
+                }
+            } catch(err){
+                showUploadMessage('Ошибка сети', true);
+            }
+        });
+
+        async function convertFile(){
+            if(!currentFilename){
+                showConvertMessage('Сначала загрузите файл', true);
+                return;
+            }
+            const targetFormat = document.getElementById('targetFormat').value;
+            try {
+                const res = await fetch('/convert', {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify({ filename: currentFilename, target_format: targetFormat })
+                });
+                if(res.ok){
+                    const blob = await res.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = currentFilename.split('.')[0]+'.'+targetFormat;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    showConvertMessage('Файл успешно сконвертирован и скачан!', false);
+                    loadHistory();
+                } else {
+                    const result = await res.json();
+                    showConvertMessage(result.error, true);
+                }
+            } catch(err){
+                showConvertMessage('Ошибка сети', true);
+            }
+        }
+
+        async function loadHistory(){
+            try{
+                const res = await fetch('/history');
+                const operations = await res.json();
+                const historyList = document.getElementById('history-list');
+                historyList.innerHTML = '';
+                if(operations.length === 0){
+                    historyList.innerHTML = '<p>Нет операций</p>';
+                    return;
+                }
+                operations.forEach(op=>{
+                    const div = document.createElement('div');
+                    div.className = 'card';
+                    div.innerHTML = `<p>${new Date(op.operation_date).toLocaleString()} | ${op.source_format} → ${op.target_format} | Статус: ${op.status}</p>`;
+                    historyList.appendChild(div);
+                });
+            } catch(err){
+                console.error(err);
+            }
+        }
+
+        async function logout(){
+            try{
+                await fetch('/auth/logout');
+                window.location.href = '/';
+            } catch(err){
+                console.error(err);
+            }
+        }
+
+        function showUploadMessage(text,isError){
+            const div = document.getElementById('upload-message');
+            div.textContent = text;
+            div.style.color = isError?'red':'green';
+        }
+
+        function showConvertMessage(text,isError){
+            const div = document.getElementById('convert-message');
+            div.textContent = text;
+            div.style.color = isError?'red':'green';
+        }
+
+        checkAuth();
+        loadHistory();
+    </script>
+</body>
+</html>

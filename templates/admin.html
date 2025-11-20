@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Админ-панель</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="admin-container">
+        <!-- Заголовок и кнопка очистки -->
+        <div class="admin-header">
+            <h1 id="app-title">Админ-панель</h1>
+            <button onclick="clearFiles()">Очистить все файлы и операции</button>
+        </div>
+
+        <!-- Таблица истории -->
+        <section class="card">
+            <h2>История всех операций пользователей</h2>
+            <table id="history-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Пользователь</th>
+                        <th>Исходный формат</th>
+                        <th>Целевой формат</th>
+                        <th>Статус</th>
+                        <th>Дата</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <!-- Кнопка выхода -->
+        <div style="text-align:right; margin-top:20px;">
+            <button onclick="logout()">Выйти</button>
+        </div>
+    </div>
+
+    <!-- Футер -->
+    <footer>
+        © Артем 2025. Все права защищены. 
+        <span>Тел: <a href="tel:+79385129715">+7 938 512-97-15</a></span> | 
+        <span>Telegram: <a href="https://t.me/Artem_Poluboyar" target="_blank">@Artem_Poluboyar</a></span>
+    </footer>
+
+    <script>
+ async function loadHistory() {
+            try {
+                const res = await fetch("/admin/history");
+                if (!res.ok) throw new Error("Ошибка загрузки истории");
+                const data = await res.json();
+                const tbody = document.querySelector("#history-table tbody");
+                tbody.innerHTML = "";
+
+                if (data.length === 0) {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `<td colspan="6">Нет операций</td>`;
+                    tbody.appendChild(tr);
+                    return;
+                }
+
+                data.forEach(op => {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td>${op.id}</td>
+                        <td>${op.login}</td>
+                        <td>${op.source_format}</td>
+                        <td>${op.target_format}</td>
+                        <td>${op.status}</td>
+                        <td>${new Date(op.operation_date).toLocaleString()}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function clearFiles() {
+            if (!confirm("Вы точно хотите удалить все файлы и операции?")) return;
+            try {
+                const res = await fetch("/admin/clear_files", { method: "POST" });
+                const data = await res.json();
+                alert(data.message);
+                loadHistory();
+            } catch (err) {
+                alert("Ошибка при очистке файлов");
+            }
+        }
+
+        async function logout() {
+            try {
+                await fetch("/auth/logout");
+                window.location.href = "/";
+            } catch (err) {
+                alert("Ошибка выхода");
+            }
+        }
+
+        loadHistory();
+        setInterval(loadHistory, 60000); // обновление истории каждые 60 секунд
+    </script>
+</body>
+</html>
